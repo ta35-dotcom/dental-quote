@@ -220,8 +220,10 @@ const tx = (obj, lang) => (window.tx ? window.tx(obj, lang) : (obj && obj.en) ||
 
 // ---------- read the quote ----------
 const jawOfT = (n) => (n < 30 ? UP : LO);
-function planFrom(lines) {
+function planFrom(lines, opts = {}) {
   const teeth = {};
+  const bridge = { upper: null, lower: null };
+  const pending = { upper: [], lower: [] };
   const add = (n, v) => (teeth[n] ||= new Set()).add(v);
   const full = { upper: 0, lower: 0 };
   const tilt = new Set();
@@ -231,7 +233,17 @@ function planFrom(lines) {
   for (const l of lines || []) {
     const v = l.vis;
     const list = l.teeth || [];
-    if (l.allon) {
+    if (l.pending && l.qty && (l.unit === "tooth" || l.unit === "cc")) {
+      pending[l.jaw || UP].push({ qty: l.qty, names: l.names, vis: v });
+      if (!list.length) continue;
+    }
+    if (l.bridge) {
+      // All-on bridge units: drawn as one piece over the arch
+      const j = l.jaw || (list.length ? jawOfT(list[0]) : UP);
+      bridge[j] = { n: l.bridge, teeth: new Set(list) };
+      continue;
+    }
+    if (l.allon && v === "implant") {
       // All-on: only the jaw that was chosen, implants exactly at the line's teeth
       const j = (l.jaws && l.jaws[0]) || (list.length ? jawOfT(list[0]) : UP);
       full[j] = l.allon;
@@ -259,7 +271,7 @@ function planFrom(lines) {
     const anyCrown = ns.some((n) => has(n, "crown"));
     (imp.length ? imp : anyCrown ? [] : ns.filter((n) => !has(n, "extract"))).forEach((n) => add(n, "temp"));
   }
-  return { teeth, full, tilt, temp, guard, sinus };
+  return { teeth, full, tilt, temp, guard, sinus, bridge, pending, final: !!opts.final };
 }
 
 const PRIORITY = ["implant", "extract", "graft", "rootcanal", "crown", "temp"];
@@ -291,8 +303,9 @@ function implantMesh(info, tilted) {
 }
 
 // ---------- build one tooth (in "upper" orientation; the lower arch is mirrored) ----------
-function buildTooth(info, set, labels) {
+function buildTooth(info, set, labels, final) {
   const g = new THREE.Group();
+  if (final && set && set.has("extract") && !set.has("implant") && !set.has("crown")) return g; // removed tooth: a gap
   g.position.copy(info.pos);
   g.quaternion.copy(info.quat);
   const kind = kindOf(info.p);
@@ -329,15 +342,24 @@ function buildFullArch(arch, plan, labels) {
   const quads = arch === UP ? [1, 2] : [4, 3];
   const inJaw = Object.values(lay.teeth);
   const has = (n, k) => plan.teeth[n] && plan.teeth[n].has(k);
-  const bridge = inJaw.some((i) => has(i.n, "crown")) ? M.zirc : plan.temp[arch] ? M.temp : M.zirc;
-  for (const q of quads) {
-    for (let p = 1; p <= 6; p++) {
-      const info = lay.teeth[q * 10 + p];
-      const t = new THREE.Group();
-      t.position.copy(info.pos);
-      t.quaternion.copy(info.quat);
-      t.add(new THREE.Mesh(crownGeo(info.w, info.d, info.h, kindOf(p)), bridge));
-      g.add(t);
+  // final bridge (14 or 12 units), else old-style crowns on the jaw, else temporary teeth, else none (healing)
+  const br = plan.bridge[arch];
+  const legacyCrowns = inJaw.some((i) => has(i.n, "crown"));
+  const bridge = br || legacyCrowns ? M.zirc : plan.temp[arch] ? M.temp : null;
+  let last = 6;
+  if (bridge) {
+    const ps = br && br.teeth.size ? [...br.teeth].map((n) => n % 10) : [1, 2, 3, 4, 5, 6];
+    last = Math.max(...ps);
+    for (const q of quads) {
+      for (let p = 1; p <= last; p++) {
+        if (br && br.teeth.size && !br.teeth.has(q * 10 + p)) continue;
+        const info = lay.teeth[q * 10 + p];
+        const t = new THREE.Group();
+        t.position.copy(info.pos);
+        t.quaternion.copy(info.quat);
+        t.add(new THREE.Mesh(crownGeo(info.w, info.d, info.h, kindOf(p)), bridge));
+        g.add(t);
+      }
     }
   }
   for (const info of inJaw) {
@@ -347,17 +369,22 @@ function buildFullArch(arch, plan, labels) {
     const t = new THREE.Group();
     t.position.copy(info.pos);
     t.quaternion.copy(info.quat);
-    if (imp) t.add(implantMesh(info, plan.tilt.has(info.n)));
+    if (imp) {
+      const im = implantMesh(info, plan.tilt.has(info.n));
+      if (!bridge) im.add(new THREE.Mesh(healingGeo(), M.tiDark)); // healing caps while the gum heals
+      t.add(im);
+    }
     if (graft) graftAt(info, t);
     g.add(t);
     labels.push({ kind: "tooth", n: info.n, obj: t, tip: new THREE.Vector3(0, 20, info.d * 0.55), normal: info.normal, color: mainColor(plan.teeth[info.n], true) });
   }
-  // pink gum flange of the bridge, following the arch from first molar to first molar
-  const u0 = lay.teeth[(arch === UP ? 1 : 4) * 10 + 6].u - 0.012;
-  const u1 = lay.teeth[(arch === UP ? 2 : 3) * 10 + 6].u + 0.012;
+  if (!bridge) return g;
+  // pink gum flange of the bridge, following the arch along the bridge
+  const u0 = lay.teeth[(arch === UP ? 1 : 4) * 10 + last].u - 0.012;
+  const u1 = lay.teeth[(arch === UP ? 2 : 3) * 10 + last].u + 0.012;
   const pts = [];
   for (let i = 0; i <= 40; i++) pts.push(lay.curve.getPointAt(u0 + ((u1 - u0) * i) / 40));
-  const flange = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 120, 3.4, 18, false), bridge === M.temp ? M.temp : M.prosGum);
+  const flange = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 120, 3.4, 18, false), M.prosGum);
   flange.scale.y = 0.9;
   flange.position.y = 0.4;
   flange.userData.dispose = true;
@@ -451,26 +478,33 @@ let labels = [];
 let captions = { upper: [], lower: [] };
 let liveLang = "en";
 
-function buildContent(lines) {
+let curOpts = {};
+function buildContent(lines, opts = curOpts) {
+  curOpts = opts || {};
   if (content) {
     content.traverse((o) => o.userData.dispose && o.geometry && o.geometry.dispose());
     scene.remove(content);
   }
   content = new THREE.Group();
   labels = [];
-  const plan = planFrom(lines);
+  const plan = planFrom(lines, curOpts);
   captions = { upper: [], lower: [] };
   for (const arch of [UP, LO]) {
     const ag = new THREE.Group();
     ag.position.set(0, ARCH_Y[arch], ARCH_Z[arch]);
     if (arch === LO) ag.scale.y = -1;
     ag.add(buildGum(arch));
-    if (plan.full[arch]) {
+    const br = plan.bridge[arch];
+    if (plan.full[arch] || br) {
       ag.add(buildFullArch(arch, plan, labels));
-      captions[arch].push({ text: `All-on-${plan.full[arch]}`, color: COLORS().allon });
+      const n = plan.full[arch] || br.n;
+      captions[arch].push({ text: `All-on-${n}`, color: COLORS().allon });
+      if (br) captions[arch].push({ key: "vis.bridge", vars: { n: br.teeth.size }, color: COLORS().crown });
+      else if (!plan.temp[arch]) captions[arch].push({ key: "vis.healing", color: "#6f7f8c" });
     } else {
-      for (const info of Object.values(LAYOUT[arch].teeth)) ag.add(buildTooth(info, plan.teeth[info.n], labels));
+      for (const info of Object.values(LAYOUT[arch].teeth)) ag.add(buildTooth(info, plan.teeth[info.n], labels, plan.final));
     }
+    for (const p of plan.pending[arch]) captions[arch].push({ text: `${p.qty} × ${tx(p.names, liveLang)} — ${tr("where.pending", liveLang)}`, color: COLORS()[p.vis] || "#6b7773", pending: true });
     if (plan.temp[arch]) captions[arch].push({ key: "vis.temp", color: COLORS().temp });
     if (plan.guard[arch]) {
       ag.add(buildGuard(arch));
@@ -569,7 +603,7 @@ function drawLabels(ctx, cam, W, H, scale, lang, withCaptions = true) {
     if (!items.length) continue;
     const y = arch === UP ? 18 * scale : H - 18 * scale;
     let x = rtl ? W - 12 * scale : 12 * scale;
-    const parts = [{ text: tr("loc." + arch, lang), color: "#17201d", head: true }, ...items.map((c) => ({ text: c.text || tr(c.key, lang), color: c.color }))];
+    const parts = [{ text: tr("loc." + arch, lang), color: "#17201d", head: true }, ...items.map((c) => ({ text: c.text || (window.t ? window.t(c.key, lang, c.vars) : c.key), color: c.color }))];
     for (const part of parts) {
       const w = ctx.measureText(part.text).width + 16 * scale;
       const h = 20 * scale;
@@ -647,7 +681,7 @@ function init() {
   controls.maxDistance = 340;
 
   if (window.DQ) liveLang = window.DQ.getLang();
-  buildContent(window.DQ ? window.DQ.getLines() : []);
+  buildContent(window.DQ ? window.DQ.getLines() : [], window.DQ && window.DQ.getVizOpts ? window.DQ.getVizOpts() : {});
   resize();
   view("front");
   window.addEventListener("resize", resize);
@@ -661,9 +695,13 @@ function view(name) {
 }
 
 // Render the current plan from fixed angles for the PDF (PNG data URLs, transparent background).
-async function snapshots(lines, lang = liveLang) {
-  if (lines) buildContent(lines);
-  const shots = { front: [1500, 860], right: [1000, 720], left: [1000, 720] };
+async function snapshots(lines, lang = liveLang, opts = {}) {
+  const prevLang = liveLang;
+  liveLang = lang;
+  if (lines) buildContent(lines, opts);
+  const all = { front: [1500, 860], right: [1000, 720], left: [1000, 720] };
+  const shots = {};
+  for (const v of opts.views || Object.keys(all)) shots[v] = all[v];
   const out = {};
   const prevPR = renderer.getPixelRatio();
   const prevSize = renderer.getSize(new THREE.Vector2());
@@ -685,14 +723,16 @@ async function snapshots(lines, lang = liveLang) {
   renderer.setPixelRatio(prevPR);
   renderer.setSize(prevSize.x, prevSize.y, false);
   resize();
+  liveLang = prevLang;
   return out;
 }
 
 window.Viz3D = {
-  update: (lines, lang) => {
+  update: (lines, lang, opts) => {
     if (lang) liveLang = lang;
-    if (renderer) buildContent(lines);
+    if (renderer) buildContent(lines, opts || {});
   },
+  ready: false,
   view: (name) => renderer && view(name),
   resize: () => renderer && resize(),
   snapshots,
@@ -700,6 +740,7 @@ window.Viz3D = {
 
 try {
   init();
+  window.Viz3D.ready = true;
 } catch (err) {
   console.error(err);
   document.getElementById("viz").innerHTML = `<div class="viz-msg">${tr("viz.fail", window.DQ ? window.DQ.getLang() : "en")}</div>`;

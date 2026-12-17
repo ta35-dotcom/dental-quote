@@ -5,6 +5,8 @@
 // unit:  tooth = per tooth (quantity = teeth chosen)      cc    = per 1 cc, placed at the chosen teeth
 //        jaw   = per jaw (upper / lower)                  side  = per sinus side (right / left)
 //        night = per night                                once  = one total price
+//        trip  = per trip (visit)
+// price: a number, or null when the clinic has not set it yet (the app then flags it, never charges 0).
 // visit: which visit it is done and paid in when the plan has 2 visits.
 // vis:   what the 3D view shows: implant, crown, temp, nightguard, graft, sinus, extract, rootcanal, none.
 
@@ -23,7 +25,10 @@
   });
 
   window.DEFAULT_SETTINGS = {
-    version: 3,
+    version: 4,
+    defaultBrand: "impl_medigma", // used when a request names no implant brand (shown as inferred)
+    // what each trip includes by default: charge | included | extra | excluded | unset
+    travelDefaults: { hotel: "charge", transfer: "charge", breakfast: "unset", clinicTransfer: "unset", translation: "unset" },
     clinic: { name: "Nodens Care Medical Clinic", phone: "", email: "", web: "", address: "Istanbul, Türkiye" },
     currency: "EUR",
     items: [
@@ -53,13 +58,19 @@
 
       { key: "hotel", cat: "travel", unit: "night", visit: 1, vis: "none", price: 70,
         name: { en: "Hotel (per night)", fr: "Hôtel (par nuit)", ar: "فندق (لكل ليلة)" }, info: tri("exp.hotel") },
-      { key: "transfer", cat: "travel", unit: "once", visit: 1, vis: "none", price: 150,
+      { key: "transfer", cat: "travel", unit: "trip", visit: 1, vis: "none", price: 150,
         name: { en: "Airport transfer (pick-up & drop-off)", fr: "Transfert aéroport (arrivée & départ)", ar: "التوصيل من وإلى المطار (استقبال وتوديع)" }, info: tri("exp.transfer") },
+      { key: "breakfast", cat: "travel", unit: "trip", visit: 1, vis: "none", price: null,
+        name: { en: "Breakfast at the hotel", fr: "Petit-déjeuner à l'hôtel", ar: "الإفطار في الفندق" }, info: tri("exp.breakfast") },
+      { key: "clinic_transfer", cat: "travel", unit: "trip", visit: 1, vis: "none", price: null,
+        name: { en: "Hotel ↔ clinic transfers", fr: "Navettes hôtel ↔ clinique", ar: "التوصيل بين الفندق والعيادة" }, info: tri("exp.clinicTransfer") },
+      { key: "translation", cat: "travel", unit: "trip", visit: 1, vis: "none", price: null,
+        name: { en: "Translator at the clinic", fr: "Traducteur à la clinique", ar: "مترجم في العيادة" }, info: tri("exp.translation") },
     ],
   };
 
   window.CATS = ["implants", "bone", "teeth", "care", "travel", "other"];
-  window.UNITS = ["tooth", "cc", "jaw", "side", "night", "once"];
+  window.UNITS = ["tooth", "cc", "jaw", "side", "night", "trip", "once"];
 
   // 3D types and their colours (legend, chart dots, 3D tooth labels)
   window.VIS_COLORS = {

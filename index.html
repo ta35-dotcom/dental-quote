@@ -37,6 +37,26 @@
   <!-- ============ QUOTE BUILDER ============ -->
   <main id="tab-quote" class="page no-print">
     <section class="col-main">
+      <div class="card req" id="reqCard">
+        <div class="card-head">
+          <h2 data-i18n="req.title">Describe the treatment</h2>
+        </div>
+        <textarea id="reqText" rows="2" data-i18n-ph="req.ph"></textarea>
+        <div class="req-bar">
+          <button class="btn primary sm" id="btnRead" data-i18n="req.read">Read request</button>
+          <div class="tpl" id="reqTemplates">
+            <span data-i18n="req.templates">Templates:</span>
+            <button class="chip" data-tpl="ao6">All-on-6</button>
+            <button class="chip" data-tpl="ao4">All-on-4</button>
+            <button class="chip" data-tpl="fullz" data-i18n="tpl.fullz">Full zirconium</button>
+            <button class="chip" data-tpl="implz" data-i18n="tpl.implz">Implants + zirconium</button>
+            <button class="chip" data-tpl="healed" data-i18n="tpl.healed">Final teeth on healed implants</button>
+          </div>
+        </div>
+        <p class="hint" data-i18n="req.hint"></p>
+        <div id="reqReview" class="review" hidden></div>
+      </div>
+
       <div class="card">
         <h2 data-i18n="patient.title">Patient</h2>
         <div class="grid-2">
@@ -58,6 +78,7 @@
         <p class="hint" data-i18n="chart.hint"></p>
         <div id="chartBanner" class="banner" hidden></div>
         <div id="chart" class="chart"></div>
+        <div id="chartPending" class="chart-pending"></div>
         <div id="selInfo" class="sel-info"></div>
       </div>
 
@@ -69,6 +90,10 @@
             <button class="btn ghost sm" data-view="right" data-i18n="viz.right">Right side</button>
             <button class="btn ghost sm" data-view="left" data-i18n="viz.left">Left side</button>
           </div>
+        </div>
+        <div class="seg viz-state" id="vizState" hidden>
+          <button data-state="surgery" data-i18n="viz.surgery">After visit 1 (surgery)</button>
+          <button data-state="final" data-i18n="viz.final">Final result</button>
         </div>
         <div id="viz" class="viz"><div class="viz-msg">Loading 3D…</div></div>
         <div id="vizLegend" class="legend"></div>
@@ -86,7 +111,8 @@
       <div class="card summary">
         <div class="card-head">
           <h2 data-i18n="q.title">Quote</h2>
-          <span id="quoteNo" class="quote-no"></span>
+          <span class="quote-no"><span id="quoteNo"></span> · <span id="qCurrency"></span></span>
+          <button class="btn ghost xs" id="btnUndo" disabled data-i18n="q.undo">Undo</button>
         </div>
 
         <div class="seg" id="visitMode">
@@ -96,9 +122,30 @@
 
         <div id="lines" class="lines"></div>
 
+        <div class="pm">
+          <span data-i18n="q.priceMode">Price</span>
+          <div class="seg" id="priceMode">
+            <button data-pm="itemized" data-i18n="pm.itemized">Itemized</button>
+            <button data-pm="fixedVisit" data-i18n="pm.fixedVisit">Fixed per visit</button>
+            <button data-pm="fixedTotal" data-i18n="pm.fixedTotal">Fixed total</button>
+          </div>
+          <div class="pm-box grid-2" id="fixedVisitBox" hidden>
+            <label><span data-i18n="pm.v1">Visit 1 amount</span><input id="fixedV1" type="number" min="0" step="any" /></label>
+            <label><span data-i18n="pm.v2">Visit 2 amount</span><input id="fixedV2" type="number" min="0" step="any" /></label>
+          </div>
+          <div class="pm-box" id="fixedTotalBox" hidden>
+            <label><span data-i18n="pm.total">Agreed total</span><input id="fixedTotal" type="number" min="0" step="any" /></label>
+            <div class="grid-2" id="splitBox">
+              <label><span data-i18n="pm.split1">Paid at visit 1</span><input id="split1" type="number" min="0" step="any" data-i18n-ph="q.pending" /></label>
+              <label><span data-i18n="pm.split2">Paid at visit 2</span><input id="split2" type="number" min="0" step="any" data-i18n-ph="q.pending" /></label>
+            </div>
+          </div>
+          <p class="hint" data-i18n="pm.hint"></p>
+        </div>
+
         <div class="totals">
           <div class="row"><span data-i18n="q.subtotal">Subtotal</span><strong id="subtotal">0</strong></div>
-          <div class="row discount-row">
+          <div class="row discount-row" id="discountRow">
             <span data-i18n="q.discount">Discount</span>
             <span class="discount-input">
               <input id="discount" type="number" min="0" step="1" value="0" />
@@ -111,10 +158,14 @@
           <div class="row muted" id="discountLine" hidden><span data-i18n="q.discountApplied">Discount applied</span><span id="discountAmt"></span></div>
           <div class="row total"><span data-i18n="q.total">Total</span><strong id="total">0</strong></div>
           <div id="visitTotals"></div>
+          <div id="warnings" class="warnings"></div>
         </div>
 
         <label class="notes"><span data-i18n="q.notes">Notes for patient</span>
           <textarea id="notes" rows="3" data-i18n-ph="q.notesPh"></textarea>
+        </label>
+        <label class="notes internal"><span data-i18n="q.internal">Internal notes (never on the PDF)</span>
+          <textarea id="internalNotes" rows="2"></textarea>
         </label>
 
         <div class="pdf-lang">
@@ -125,11 +176,15 @@
         </div>
 
         <div class="actions">
+          <button class="btn" id="btnPreview" data-i18n="q.preview">Preview patient version</button>
+        </div>
+        <div class="actions tight">
           <button class="btn primary" id="btnPdf" data-i18n="q.pdf">Download PDF</button>
           <button class="btn" id="btnPrint" data-i18n="q.print">Print</button>
         </div>
         <div class="actions tight">
           <button class="btn" id="btnSave" data-i18n="q.save">Save</button>
+          <button class="btn" id="btnDup" data-i18n="q.dup">Save &amp; make option B</button>
           <button class="btn ghost" id="btnNew" data-i18n="q.new">New quote</button>
         </div>
       </div>
@@ -142,6 +197,7 @@
       <h2 data-i18n="saved.title">Saved quotes</h2>
       <p class="hint" data-i18n="saved.hint"></p>
       <div class="actions left">
+        <button class="btn primary" id="btnCompare" disabled data-i18n="saved.compare">Compare selected</button>
         <button class="btn" id="btnExportQuotes" data-i18n="saved.export">Export all</button>
         <label class="btn"><span data-i18n="saved.import">Import</span><input id="importQuotes" type="file" accept="application/json" hidden /></label>
       </div>
@@ -167,6 +223,15 @@
         </label>
       </div>
       <p class="hint fixed" data-i18n="set.fixed"></p>
+    </div>
+
+    <div class="card">
+      <h2 data-i18n="set.planDefaults">Plan defaults</h2>
+      <div class="grid-3">
+        <label><span data-i18n="set.brand">Implant when none is named</span><select id="sBrand"></select></label>
+      </div>
+      <h3 data-i18n="set.travelDefaults">Each trip includes by default</h3>
+      <div class="grid-3" id="sTravel"></div>
     </div>
 
     <div class="card">
@@ -203,12 +268,17 @@
       <div id="mBtns" class="actions"></div>
     </div>
   </div>
+  <div id="preview" class="preview no-print" hidden>
+    <div class="pv-bar"><strong data-i18n="q.preview">Preview patient version</strong><button class="btn sm" data-close data-i18n="modal.close">Close</button></div>
+    <div class="pv-scroll"><div id="previewDoc"></div></div>
+  </div>
   <div id="busy" class="busy" hidden><div class="busy-box"><div class="spinner"></div><span data-i18n="busy">Creating PDF…</span></div></div>
   <div id="toast" class="toast"></div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <script src="js/i18n.js"></script>
   <script src="js/defaults.js"></script>
+  <script src="js/plan.js"></script>
   <script src="js/app.js"></script>
   <script type="module" src="js/viz3d.js"></script>
 </body>
