@@ -8,21 +8,25 @@ Plain HTML/CSS/JS, no build step. Runs free on GitHub Pages.
 
 ## Features
 
-- **Tooth chart (FDI numbers)**: select teeth, click a treatment, and it's added for those teeth
-- **3D treatment view**: upper and lower arches showing implants, zirconium crowns, veneers, bone graft,
-  sinus lift, extractions, root canals and All-on-4/6, with tooth-number tags. You can rotate it with the mouse.
-- **Payment**
-  - **1 visit**: everything paid at the clinic
-  - **2 visits**: each treatment is in visit 1 or visit 2 (switch with V1/V2), and each visit is paid on its own
-- **Download PDF**: A4, Nodens Care logo
-  - Page 1: patient, total and the 3D views (front, right, left) with a legend
-  - Page 2: treatments grouped by visit, the amount paid at each visit, notes and terms
-- **Your own price list**: edit prices, add or remove treatments, and set for each one: per tooth or flat,
-  which visit it normally belongs to, and what the 3D view draws for it
+- **English, French, Arabic**: switch the app language at the top; pick the PDF language next to *Download PDF*.
+  Arabic is right-to-left in both the app and the PDF.
+- **Patient**: name and expected date only
+- **Tooth chart (FDI numbers)**: select teeth, then tap a treatment. With no tooth selected, the app asks where:
+  tap the teeth (implants, crowns, graft…), choose the jaw (temporary teeth, night guard) or the sinus side (sinus lift).
+  *Change teeth* on any line moves it later.
+- **All-on-4 / All-on-6**: choose the jaw (upper, lower or both) and the implant brand, and optionally add temporary
+  teeth and zirconium teeth. Only the chosen jaw changes in 3D.
+- **3D treatment view**: everything added shows straight away. Implants are shown where they are placed, crowns,
+  temporary teeth, bone graft, sinus lift (dome, with the side window for open), night guard, extraction, root canal and All-on.
+  Each treatment has its own colour on the chart, in the 3D view and in the legend.
+- **What will be done**: a written explanation of every treatment, in the chosen language (in the app and the PDF)
+- **Payment**: always cash, no pre-payment. 1 visit = paid at the clinic; 2 visits = each visit paid at that visit.
+- **PDF**: logo, patient, 3D views, explanations, prices by visit, the cash/no-pre-payment line, and always at the
+  end: *This price is valid for 2 months only.*
+- **Price list**: names in 3 languages, price, charged per (tooth / cc / jaw / sinus side / night / once), visit,
+  3D type, and the explanation text (*Text* button)
 - **Saved quotes**: save, reopen and duplicate quotes, and export/import them as JSON for backup
 - Everything stays in the browser (`localStorage`). Patient data is never sent anywhere.
-
-> The default prices in `js/defaults.js` are **samples**. Put your real prices in the *Price list & settings* tab.
 
 ## Running it
 
@@ -48,7 +52,8 @@ double-click `index.html`. You have two options:
 ```
 index.html        page layout
 css/style.css     styles (app + PDF document)
-js/defaults.js    default clinic settings, price list, 3D types
+js/i18n.js        all text in English, French and Arabic (+ treatment explanations)
+js/defaults.js    default clinic settings, price list, 3D colours
 js/app.js         quote logic, saved quotes, PDF
 js/viz3d.js       3D teeth (three.js)
 img/              logo

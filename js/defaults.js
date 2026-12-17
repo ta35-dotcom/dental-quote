@@ -1,96 +1,77 @@
-// Default settings and price list.
-// These are SAMPLE prices — edit them in the "Price list & settings" tab
-// (saved in the browser), or change them here so every new install starts with your prices.
+// Default settings and price list (Nodens Care, Istanbul). Prices in EUR.
+// Edit them in the app ("Price list & settings", saved on the device), or here so every
+// new device starts with them.
 //
-// visit: which visit the treatment is normally done (and paid) in, when a plan has 2 visits.
-// vis:   what the 3D view shows for it — implant, crown, veneer, temp, extract, graft, sinus,
-//        rootcanal, filling, whitening, allon4, allon6, none.
+// unit:  tooth = per tooth (quantity = teeth chosen)      cc    = per 1 cc, placed at the chosen teeth
+//        jaw   = per jaw (upper / lower)                  side  = per sinus side (right / left)
+//        night = per night                                once  = one total price
+// visit: which visit it is done and paid in when the plan has 2 visits.
+// vis:   what the 3D view shows: implant, crown, temp, nightguard, graft, sinus, extract, rootcanal, none.
 
-window.DEFAULT_SETTINGS = {
-  version: 2,
-  clinic: {
-    name: "Nodens Care Medical Clinic",
-    phone: "",
-    email: "",
-    web: "",
-    address: "Istanbul, Türkiye",
-  },
-  currency: "EUR",
-  validDays: 30,
-  visit1Label: "Visit 1 — Surgery",
-  visit2Label: "Visit 2 — Final teeth (3–6 months later)",
-  terms:
-    "This is an estimate based on the information and images provided. The final treatment plan and price are confirmed after clinical examination and 3D CT scan at our clinic in Istanbul. The 3D images are an illustration of the planned treatment, not a scan of your mouth. When treatment is done in two visits, each visit is paid at that visit.",
-  items: [
-    // Implants
-    { cat: "Implants", name: "Implant — Premium (Swiss/German)", price: 750, perTooth: true, visit: 1, vis: "implant" },
-    { cat: "Implants", name: "Implant — Standard (Korean)", price: 450, perTooth: true, visit: 1, vis: "implant" },
-    { cat: "Implants", name: "Abutment (titanium)", price: 0, perTooth: true, visit: 2, vis: "none" },
-    { cat: "Implants", name: "Multi-unit abutment", price: 150, perTooth: true, visit: 1, vis: "none" },
-    { cat: "Implants", name: "All-on-4 (one arch, fixed hybrid)", price: 4500, perTooth: false, visit: 1, vis: "allon4" },
-    { cat: "Implants", name: "All-on-6 (one arch, fixed hybrid)", price: 6000, perTooth: false, visit: 1, vis: "allon6" },
+(function () {
+  const tri = window.tri;
+  const join = (a, b) => {
+    const o = {};
+    for (const l of window.LANGS) o[l] = a[l] + " " + b[l];
+    return o;
+  };
+  const implant = (key, en, fr, ar, made, price) => ({
+    key, cat: "implants", unit: "tooth", visit: 1, vis: "implant", price,
+    name: { en, fr, ar },
+    note: tri(made), // where it is made, used in All-on explanations
+    info: join(tri("exp.implant"), tri(made)),
+  });
 
-    // Bone & sinus
-    { cat: "Bone & sinus", name: "Bone graft", price: 250, perTooth: true, visit: 1, vis: "graft" },
-    { cat: "Bone & sinus", name: "Membrane", price: 150, perTooth: false, visit: 1, vis: "none" },
-    { cat: "Bone & sinus", name: "Sinus lift — closed", price: 350, perTooth: false, visit: 1, vis: "sinus" },
-    { cat: "Bone & sinus", name: "Sinus lift — open", price: 600, perTooth: false, visit: 1, vis: "sinus" },
-    { cat: "Bone & sinus", name: "PRF / PRP", price: 100, perTooth: false, visit: 1, vis: "none" },
+  window.DEFAULT_SETTINGS = {
+    version: 3,
+    clinic: { name: "Nodens Care Medical Clinic", phone: "", email: "", web: "", address: "Istanbul, Türkiye" },
+    currency: "EUR",
+    items: [
+      implant("impl_venus", "Venus implant (Turkey)", "Implant Venus (Turquie)", "زرعة فينوس (تركيا)", "made.tr", 210),
+      implant("impl_medigma", "Medigma implant (Germany)", "Implant Medigma (Allemagne)", "زرعة ميديجما (ألمانيا)", "made.de", 250),
+      implant("impl_bego", "Bego implant (Germany)", "Implant Bego (Allemagne)", "زرعة بيغو (ألمانيا)", "made.de", 350),
+      implant("impl_straumann", "Straumann implant (Switzerland)", "Implant Straumann (Suisse)", "زرعة شتراومان (سويسرا)", "made.ch", 600),
 
-    // Crowns & veneers
-    { cat: "Crowns & veneers", name: "Zirconium crown", price: 200, perTooth: true, visit: 1, vis: "crown" },
-    { cat: "Crowns & veneers", name: "Zirconium crown on implant", price: 250, perTooth: true, visit: 2, vis: "crown" },
-    { cat: "Crowns & veneers", name: "E-max veneer", price: 250, perTooth: true, visit: 1, vis: "veneer" },
-    { cat: "Crowns & veneers", name: "Porcelain (PFM) crown", price: 120, perTooth: true, visit: 1, vis: "crown" },
-    { cat: "Crowns & veneers", name: "Temporary crown", price: 30, perTooth: true, visit: 1, vis: "temp" },
+      { key: "graft", cat: "bone", unit: "cc", visit: 1, vis: "graft", price: 120,
+        name: { en: "Bone graft (1 cc)", fr: "Greffe osseuse (1 cc)", ar: "تطعيم عظمي (1 سم³)" }, info: tri("exp.graft") },
+      { key: "sinus_closed", cat: "bone", unit: "side", visit: 1, vis: "sinus", sub: "closed", price: 150,
+        name: { en: "Sinus lift — closed", fr: "Sinus lift — fermé", ar: "رفع الجيب الفكي — مغلق" }, info: tri("exp.sinusClosed") },
+      { key: "sinus_open", cat: "bone", unit: "side", visit: 1, vis: "sinus", sub: "open", price: 200,
+        name: { en: "Sinus lift — open", fr: "Sinus lift — ouvert", ar: "رفع الجيب الفكي — مفتوح" }, info: tri("exp.sinusOpen") },
 
-    // General
-    { cat: "General", name: "Extraction", price: 50, perTooth: true, visit: 1, vis: "extract" },
-    { cat: "General", name: "Surgical extraction (wisdom)", price: 120, perTooth: true, visit: 1, vis: "extract" },
-    { cat: "General", name: "Root canal", price: 150, perTooth: true, visit: 1, vis: "rootcanal" },
-    { cat: "General", name: "Composite filling", price: 60, perTooth: true, visit: 1, vis: "filling" },
-    { cat: "General", name: "Teeth whitening", price: 200, perTooth: false, visit: 1, vis: "whitening" },
-    { cat: "General", name: "Cleaning", price: 50, perTooth: false, visit: 1, vis: "none" },
+      { key: "zirc", cat: "teeth", unit: "tooth", visit: 1, vis: "crown", price: 100,
+        name: { en: "Zirconium crown", fr: "Couronne en zircone", ar: "تاج زيركون" }, info: tri("exp.zirc") },
+      { key: "temp", cat: "teeth", unit: "jaw", visit: 1, vis: "temp", price: 150,
+        name: { en: "Temporary teeth (per jaw)", fr: "Dents provisoires (par mâchoire)", ar: "أسنان مؤقتة (لكل فك)" }, info: tri("exp.temp") },
+      { key: "guard", cat: "teeth", unit: "jaw", visit: 2, vis: "nightguard", price: 50,
+        name: { en: "Night guard (per jaw)", fr: "Gouttière de nuit (par mâchoire)", ar: "واقي ليلي (لكل فك)" }, info: tri("exp.guard") },
 
-    // Package
-    { cat: "Package", name: "Consultation + 3D CT scan", price: 0, perTooth: false, visit: 1, vis: "none" },
-    { cat: "Package", name: "Hotel (per night)", price: 0, perTooth: false, visit: 1, vis: "none" },
-    { cat: "Package", name: "VIP airport & clinic transfers", price: 0, perTooth: false, visit: 1, vis: "none" },
-  ],
-};
+      { key: "extract", cat: "care", unit: "tooth", visit: 1, vis: "extract", price: 60,
+        name: { en: "Complicated tooth extraction", fr: "Extraction compliquée", ar: "خلع سن معقّد (جراحي)" }, info: tri("exp.extract") },
+      { key: "rootcanal", cat: "care", unit: "tooth", visit: 1, vis: "rootcanal", price: 50,
+        name: { en: "Root canal", fr: "Traitement de canal", ar: "علاج العصب" }, info: tri("exp.rootcanal") },
 
-// What each 3D type looks like, for the legend and the price-list dropdown.
-window.VIS_TYPES = {
-  none: { label: "Nothing (price only)" },
-  implant: { label: "Implant", color: "#9aa3ab" },
-  crown: { label: "Zirconium / porcelain crown", color: "#d9a92c" },
-  veneer: { label: "Veneer", color: "#9c6ade" },
-  temp: { label: "Temporary crown", color: "#8d8d8d" },
-  extract: { label: "Extraction", color: "#e53935" },
-  graft: { label: "Bone graft", color: "#d29a5a" },
-  sinus: { label: "Sinus lift", color: "#4aa3df" },
-  rootcanal: { label: "Root canal", color: "#c62828" },
-  filling: { label: "Filling", color: "#42a5f5" },
-  whitening: { label: "Whitening (all teeth)", color: "#f3e9c6" },
-  allon4: { label: "All-on-4 (full arch)", color: "#0f5a47" },
-  allon6: { label: "All-on-6 (full arch)", color: "#0f5a47" },
-};
+      { key: "hotel", cat: "travel", unit: "night", visit: 1, vis: "none", price: 70,
+        name: { en: "Hotel (per night)", fr: "Hôtel (par nuit)", ar: "فندق (لكل ليلة)" }, info: tri("exp.hotel") },
+      { key: "transfer", cat: "travel", unit: "once", visit: 1, vis: "none", price: 150,
+        name: { en: "Airport transfer (pick-up & drop-off)", fr: "Transfert aéroport (arrivée & départ)", ar: "التوصيل من وإلى المطار (استقبال وتوديع)" }, info: tri("exp.transfer") },
+    ],
+  };
 
-// Guess the 3D type from a treatment name (for price lists made before "vis" existed).
-window.inferVis = function (name) {
-  const n = String(name || "").toLowerCase();
-  if (/all.?on.?4/.test(n)) return "allon4";
-  if (/all.?on.?6/.test(n)) return "allon6";
-  if (/sinus/.test(n)) return "sinus";
-  if (/graft|bone/.test(n)) return "graft";
-  if (/abutment/.test(n)) return "none";
-  if (/temporar/.test(n)) return "temp";
-  if (/veneer|laminate/.test(n)) return "veneer";
-  if (/crown|zircon|e-?max|porcelain|bridge/.test(n)) return "crown";
-  if (/implant/.test(n)) return "implant";
-  if (/extract/.test(n)) return "extract";
-  if (/root canal|endo/.test(n)) return "rootcanal";
-  if (/filling|composite/.test(n)) return "filling";
-  if (/whiten|bleach/.test(n)) return "whitening";
-  return "none";
-};
+  window.CATS = ["implants", "bone", "teeth", "care", "travel", "other"];
+  window.UNITS = ["tooth", "cc", "jaw", "side", "night", "once"];
+
+  // 3D types and their colours (legend, chart dots, 3D tooth labels)
+  window.VIS_COLORS = {
+    implant: "#6f7f8c",
+    allon: "#0f5a47",
+    crown: "#d9a92c",
+    temp: "#9a8f7a",
+    nightguard: "#1fb0c9",
+    graft: "#b8733a",
+    sinus: "#3b7dd8",
+    extract: "#e53935",
+    rootcanal: "#9c1c1c",
+  };
+  window.VIS_KEYS = ["none", "implant", "crown", "temp", "nightguard", "graft", "sinus", "extract", "rootcanal"];
+})();
